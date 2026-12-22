@@ -149,12 +149,18 @@ foreach ($svc in @(
 
 # --- 6. MDM errors in the event log ---------------------------------------
 $logName = 'Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider/Admin'
+$errors   = @()
+$logError = $null
 try {
     $errors = @(Get-WinEvent -FilterHashtable @{ LogName = $logName; Level = 1, 2; StartTime = (Get-Date).AddDays(-$Days) } -ErrorAction Stop)
 } catch {
-    $errors = @()   # "No events were found" lands here too
+    # Get-WinEvent throws when nothing matches; only that case means "no errors".
+    # Anything else (log missing, access denied) must not be reported as a PASS.
+    if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { $logError = $_.Exception.Message }
 }
-if ($errors.Count -eq 0) {
+if ($logError) {
+    Add-Result "MDM errors (last $Days days)" 'WARN' "Could not read the MDM event log: $logError"
+} elseif ($errors.Count -eq 0) {
     Add-Result "MDM errors (last $Days days)" 'PASS' 'None'
 } else {
     $top = $errors | Group-Object Id | Sort-Object Count -Descending | Select-Object -First 3 |
