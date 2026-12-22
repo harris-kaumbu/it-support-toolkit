@@ -46,7 +46,7 @@ You can also run it without changing the policy:
 powershell -ExecutionPolicy Bypass -File .\pc-check.ps1
 ```
 
-### Example output
+### Example output (pc-check.ps1)
 
 ```
 ===== PC Check - 2026-12-21 13:20:00 =====
@@ -59,4 +59,32 @@ Disk space    :
     C: 112.4 GB free of 475.8 GB (24% free)
 Last reboot   : 2026-12-18 08:02:11 (up 3d 5h 17m)
 ==================================================
+```
+
+## Get-EnrollmentHealth.ps1
+
+Checks whether a Windows PC is properly joined to Entra ID and enrolled in Intune. Use it when a device isn't getting policies or apps, or isn't showing up correctly in Intune.
+
+Each check is marked `PASS`, `WARN`, `FAIL` or `INFO`, and the report ends with an overall result: `HEALTHY`, `NEEDS ATTENTION` or `UNHEALTHY`.
+
+| Check | What it looks at |
+|---|---|
+| Join state | Entra ID joined, hybrid joined, domain joined or registered (from `dsregcmd /status`) |
+| User sign-in token (PRT) | Whether the signed-in user has a Primary Refresh Token, needed for SSO and Intune check-in |
+| Intune enrollment | The MDM enrollment in the registry and the account it was enrolled with |
+| Last MDM sync | When the device last checked in with Intune |
+| MDM device certificate | The Intune device certificate and how long until it expires |
+| Services | Intune Management Extension and `dmwappushservice` |
+| MDM errors | Errors in the device management event log over the last 7 days |
+
+It also lists the tenant name, device ID and enrollment ID when they're available.
+
+It only reads information and changes nothing. It doesn't need admin rights. Run it as the user who normally signs in to the PC, so the sign-in token check is accurate.
+
+### How to run it
+
+```powershell
+.\Get-EnrollmentHealth.ps1
+.\Get-EnrollmentHealth.ps1 -OutFile "$env:USERPROFILE\Desktop\enrollment-health.txt"
+.\Get-EnrollmentHealth.ps1 -Days 30   # look back 30 days for MDM errors
 ```
