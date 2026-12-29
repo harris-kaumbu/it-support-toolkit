@@ -5,6 +5,7 @@
     Read-only: changes no settings, and only writes a file if you use -ExportPath.
     Outputs one object per check with Check, Status and Detail, then a VERDICT row.
     Status is Compliant, NonCompliant, Unknown (could not be checked) or Info (not a pass/fail).
+    The VERDICT row says LikelyCompliant, LikelyNonCompliant or Unknown, because Intune has the final say.
     BitLocker, Secure Boot and TPM need an elevated session; otherwise they return Unknown.
     This is a precheck: Intune's own result can differ, for example until the next restart.
 .PARAMETER MinOSBuild
@@ -32,7 +33,7 @@ $results = New-Object System.Collections.Generic.List[object]
 function Add-Result {
     param(
         [string]$Check,
-        [ValidateSet('Compliant', 'NonCompliant', 'Unknown', 'Info')][string]$Status,
+        [ValidateSet('Compliant', 'NonCompliant', 'LikelyCompliant', 'LikelyNonCompliant', 'Unknown', 'Info')][string]$Status,
         [string]$Detail
     )
     $results.Add([pscustomobject]@{ Check = $Check; Status = $Status; Detail = $Detail })
@@ -157,16 +158,18 @@ try {
     Add-Result 'Entra join' 'Unknown' $_.Exception.Message
 }
 
-# Unknown blocks a Compliant verdict because a check that never ran must not look like a pass.
+# Unknown blocks a LikelyCompliant verdict because a check that never ran must not look like a pass.
 $failed  = @($results | Where-Object { $_.Status -eq 'NonCompliant' })
 $unknown = @($results | Where-Object { $_.Status -eq 'Unknown' })
+# The reminder is part of the row so it also reaches the CSV and anything pasted into a ticket.
+$reminder = 'Intune has the final say.'
 $verdictDetail = @(
     if ($failed.Count)  { "Failed: $($failed.Check -join ', ')" }
     if ($unknown.Count) { "Not checked: $($unknown.Check -join ', ')" }
 ) -join '. '
-if ($failed.Count)      { Add-Result 'VERDICT' 'NonCompliant' $verdictDetail }
-elseif ($unknown.Count) { Add-Result 'VERDICT' 'Unknown' $verdictDetail }
-else                    { Add-Result 'VERDICT' 'Compliant' 'All pass/fail checks passed' }
+if ($failed.Count)      { Add-Result 'VERDICT' 'LikelyNonCompliant' "$verdictDetail. $reminder" }
+elseif ($unknown.Count) { Add-Result 'VERDICT' 'Unknown' "$verdictDetail. $reminder" }
+else                    { Add-Result 'VERDICT' 'LikelyCompliant' "All pass/fail checks passed. $reminder" }
 
 # A failed export only warns because a bad path should not cost you the results on screen.
 if ($ExportPath) {
