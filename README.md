@@ -88,3 +88,61 @@ It only reads information and changes nothing. It doesn't need admin rights. Run
 .\Get-EnrollmentHealth.ps1 -OutFile "$env:USERPROFILE\Desktop\enrollment-health.txt"
 .\Get-EnrollmentHealth.ps1 -Days 30   # look back 30 days for MDM errors
 ```
+
+## Get-CompliancePrecheck.ps1
+
+Checks a Windows PC against the settings an Intune compliance policy usually looks at. Use it when Intune marks a device noncompliant and you want to find the likely cause quickly.
+
+Each check is marked `Compliant`, `NonCompliant`, `Unknown` (could not be checked) or `Info` (not a pass or fail). The last row is the verdict: `LikelyCompliant`, `LikelyNonCompliant` or `Unknown`. Intune has the final say.
+
+| Check | What it looks at |
+|---|---|
+| OS build | The Windows build, compared with `-MinOSBuild` if you give one |
+| Firewall | Whether the Domain, Private and Public profiles are all on |
+| Defender | Whether Defender antivirus and real-time protection are on |
+| Antivirus (any) | Whether any antivirus registered with Windows reports as on |
+| BitLocker | Whether protection is on for the system drive |
+| Secure Boot | Whether it's supported and on |
+| TPM | Whether a TPM 2.0 chip is present and ready |
+| Entra join | Entra joined, domain joined or registered (information only) |
+
+It changes no settings, and only writes a file if you use `-ExportPath`. Run PowerShell as administrator, otherwise BitLocker, Secure Boot and TPM show as `Unknown`.
+
+### How to run it
+
+```powershell
+.\Get-CompliancePrecheck.ps1
+.\Get-CompliancePrecheck.ps1 -MinOSBuild 26100   # use the minimum build from the policy
+.\Get-CompliancePrecheck.ps1 -ExportPath "$env:USERPROFILE\Desktop\precheck.csv"
+```
+
+## Test-TlsCert.ps1
+
+Checks the TLS certificate a server presents: whether the name matches, whether this PC trusts it, and how many days are left. Use it for browser certificate warnings, mail connection errors or renewal checks.
+
+| Status | Meaning |
+|---|---|
+| `OK` | Name matches, trusted, more than 30 days left |
+| `EXPIRING SOON` | Valid, but 30 days or less left |
+| `EXPIRED` | Past its expiry date |
+| `WRONG NAME` | Issued for a different host name |
+| `NOT TRUSTED` | This PC doesn't trust it, for example because it's self-signed |
+| `TLS FAILED` | The server answered, but no TLS session could be set up |
+| `NO CONNECTION` | DNS failed, or the port is closed, blocked or too slow |
+
+The `Detail` column shows who the certificate was issued to and by, or the actual error.
+
+It only reads the certificate and sends no password or mail. It doesn't need admin rights.
+
+### How to run it
+
+```powershell
+.\Test-TlsCert.ps1 github.com
+.\Test-TlsCert.ps1 -HostName imap.gmail.com -Port 993
+```
+
+### Limits
+
+- **STARTTLS isn't supported.** Ports such as 587, 25, 143 and 110 return `TLS FAILED` even when they work. Use 465, 993 or 995 where available.
+- **`OK` doesn't mean fully secure.** It doesn't check for revoked certificates or old TLS versions.
+- **A slow server can show `NO CONNECTION`.** Run it again before you rely on that result.
